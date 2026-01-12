@@ -1,36 +1,32 @@
 import { test, expect } from "../../src/fixtures/github.fixtures";
 import { ApiAssertions } from "../../src/assertions/api.assertions";
 import { IssueFactory } from "../../src/factories/issue.factory";
-import { loadEnvConfig } from "../../src/config/env.config";
+import { getEnvConfig } from "../../src/config/env.config";
 import { Issue } from "../../src/models/issue.model";
-import { IssueComment } from "../../src/models/issue-comment.model";
+
 
 test.describe("Issues | Fluxo Completo", () => {
   test("Fluxo completo de Issue: criar → consultar → atualizar → comentar → fechar", async ({
     github,
     ctx,
   }) => {
-    const config = loadEnvConfig();
+    const config = getEnvConfig();
 
-    let createdIssue: Issue;
+    let createdIssue!: Issue;
 
     // 1. Criar issue
     await test.step("1. Criar issue com label automation-cleanup", async () => {
       const payload = IssueFactory.create();
-      createdIssue = await github.issuesApi.createIssue(
-        config.githubOwner,
-        config.githubRepo,
-        payload
-      );
+      createdIssue = await github.issuesApi.createIssue(config.githubOwner, config.githubRepo, payload);
 
       ApiAssertions.expectIssueShape(createdIssue);
       expect(createdIssue.title).toBe(payload.title);
-      expect(createdIssue.body).toContain("[automation]");
+      expect(createdIssue.body ?? "").toContain("[automation]");
       expect(createdIssue.state).toBe("open");
-      expect(createdIssue.labels).toBeDefined();
-      expect(
-        createdIssue.labels?.some((label) => label.name === "automation-cleanup")
-      ).toBe(true);
+
+      // Labels podem vir como string[] ou objects dependendo do model;
+      // assumindo model com { name: string }.
+      expect(createdIssue.labels?.some((label) => label.name === IssueFactory.getCleanupLabel())).toBe(true);
 
       // Rastreia para cleanup
       ctx.createdIssueNumbers.push(createdIssue.number);
@@ -80,7 +76,7 @@ test.describe("Issues | Fluxo Completo", () => {
       ApiAssertions.expectIssueShape(updatedIssue);
       expect(updatedIssue.number).toBe(createdIssue.number);
       expect(updatedIssue.title).toBe(updatePayload.title);
-      expect(updatedIssue.body).toBe(updatePayload.body);
+      expect(updatedIssue.body ?? "").toBe(updatePayload.body);
       expect(updatedIssue.state).toBe("open");
 
       // Anexa request/response para o relatório
@@ -100,6 +96,7 @@ test.describe("Issues | Fluxo Completo", () => {
     // 4. Comentar issue
     await test.step("4. Criar comentário na issue e validar", async () => {
       const commentBody = `[automation] Comentário de teste criado em ${new Date().toISOString()}`;
+
       const comment = await github.issuesApi.commentIssue(
         config.githubOwner,
         config.githubRepo,
@@ -120,7 +117,7 @@ test.describe("Issues | Fluxo Completo", () => {
 
       expect(comments.length).toBeGreaterThan(0);
       const foundComment = comments.find((c) => c.id === comment.id);
-      expect(foundComment).toBeDefined();
+      expect(foundComment, "Comentário criado não foi encontrado na listagem").toBeDefined();
       expect(foundComment?.body).toBe(commentBody);
     });
 

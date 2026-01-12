@@ -1,5 +1,4 @@
-import { expect } from "@playwright/test";
-import { APIResponse } from "@playwright/test";
+import { expect, APIResponse } from "@playwright/test";
 import { Issue } from "../models/issue.model";
 
 /**
@@ -14,42 +13,60 @@ export class ApiAssertions {
   }
 
   /**
-   * Verifica se a resposta contém JSON válido
+   * Verifica se a resposta contém JSON e retorna o body parseado.
+   * Se o parse falhar, lança um erro com um trecho do body para facilitar o debug.
    */
   static async expectJson<T>(response: APIResponse): Promise<T> {
-    const contentType = response.headers()["content-type"] || "";
-    expect(contentType).toMatch(/application\/json/);
-    return response.json() as Promise<T>;
+    const contentType = response.headers()["content-type"] ?? "";
+    expect(contentType).toContain("application/json");
+
+    try {
+      return (await response.json()) as T;
+    } catch {
+      const raw = await response.text();
+      throw new Error(
+        `Resposta não era um JSON válido (Content-Type: "${contentType}"). ` +
+          `Body (primeiros 300 chars): ${raw.slice(0, 300)}`
+      );
+    }
   }
 
   /**
-   * Verifica se o valor é uma string não vazia
+   * Verifica se o valor é uma string não vazia (não nula, não undefined e não só espaços).
    */
   static expectNonEmptyString(value: unknown, fieldName: string): asserts value is string {
-    expect(value).toBeDefined();
-    expect(typeof value).toBe("string");
+    expect(value, `${fieldName} deve estar definido`).toBeDefined();
+    expect(typeof value, `${fieldName} deve ser do tipo string`).toBe("string");
+
     const strValue = value as string;
-    expect(strValue).not.toBe("");
-    expect(strValue.trim().length).toBeGreaterThan(0);
+    expect(strValue, `${fieldName} não pode ser vazio`).not.toBe("");
+    expect(strValue.trim().length, `${fieldName} não pode conter apenas espaços`).toBeGreaterThan(0);
   }
 
   /**
    * Valida a estrutura básica de uma Issue
+   * (campos mínimos necessários para os testes).
    */
   static expectIssueShape(issue: unknown): asserts issue is Issue {
-    expect(issue).toBeDefined();
-    expect(typeof issue).toBe("object");
+    expect(issue, "Issue deve estar definida").toBeDefined();
+    expect(issue, "Issue não pode ser null").not.toBeNull();
+    expect(typeof issue, "Issue deve ser um objeto").toBe("object");
 
     const issueObj = issue as Record<string, unknown>;
 
-    // Valida campos obrigatórios
-    expect(issueObj.id).toBeDefined();
-    expect(typeof issueObj.id).toBe("number");
+    // id
+    expect(issueObj.id, "id deve estar definido").toBeDefined();
+    expect(typeof issueObj.id, "id deve ser number").toBe("number");
 
-    expect(issueObj.number).toBeDefined();
-    expect(typeof issueObj.number).toBe("number");
+    // number
+    expect(issueObj.number, "number deve estar definido").toBeDefined();
+    expect(typeof issueObj.number, "number deve ser number").toBe("number");
 
+    // title
     this.expectNonEmptyString(issueObj.title, "title");
-    expect(issueObj.state).toMatch(/^(open|closed)$/);
+
+    // state
+    this.expectNonEmptyString(issueObj.state, "state");
+    expect(issueObj.state, "state deve ser 'open' ou 'closed'").toMatch(/^(open|closed)$/);
   }
 }
