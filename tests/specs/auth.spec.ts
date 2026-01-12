@@ -1,9 +1,9 @@
 import { test, expect } from "../../src/fixtures/github.fixtures";
 import { ApiAssertions } from "../../src/assertions/api.assertions";
-import { loadEnvConfig } from "../../src/config/env.config";
+import { getEnvConfig } from "../../src/config/env.config";
 
 test.describe("GitHub API | Autenticação", () => {
-  test("deve retornar usuário autenticado com login e id", async ({ github }) => {
+  test("retorna usuário autenticado com login e id", async ({ github }) => {
     const user = await github.usersApi.getAuthenticatedUser();
 
     ApiAssertions.expectNonEmptyString(user.login, "login");
@@ -13,10 +13,11 @@ test.describe("GitHub API | Autenticação", () => {
     console.log(`Usuário autenticado: ${user.login} (ID: ${user.id})`);
   });
 
-  test("deve retornar 401 para token inválido", async ({ request }) => {
-    const config = loadEnvConfig();
+  test("retorna 401 com token inválido", async ({ request }) => {
+    const config = getEnvConfig();
 
-    // Faz requisição diretamente com token inválido (sem usar o cliente que usa token válido)
+    // Se você definiu baseURL no playwright.config.ts, pode usar só "/user".
+    // Aqui mantive explícito com baseUrl do .env para ficar independente do config.
     const response = await request.get(`${config.githubBaseUrl}/user`, {
       headers: {
         Authorization: "Bearer token_invalido_12345",

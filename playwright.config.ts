@@ -1,13 +1,7 @@
-import { defineConfig, devices } from "@playwright/test";
-import { loadEnvConfig } from "./src/config/env.config";
+import { defineConfig } from "@playwright/test";
+import * as dotenv from "dotenv";
 
-// Carrega e valida variáveis de ambiente
-try {
-  loadEnvConfig();
-} catch (error) {
-  console.error("Erro ao carregar configuração de ambiente:", error);
-  process.exit(1);
-}
+dotenv.config();
 
 /**
  * Configuração do Playwright para testes de API
@@ -15,32 +9,18 @@ try {
  */
 export default defineConfig({
   testDir: "./tests/specs",
-  fullyParallel: false, // API tests devem rodar sequencialmente para evitar rate limits
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: 1, // Usa 1 worker para evitar rate limits do GitHub
-  timeout: 30000, // 30 segundos
+  workers: 1,
+  timeout: 30_000,
   reporter: [
     ["list"],
-    [
-      "html",
-      {
-        open: "never",
-        outputFolder: "playwright-report",
-      },
-    ],
+    ["html", { open: "never", outputFolder: "playwright-report" }],
   ],
   use: {
-    baseURL: "https://api.github.com",
+    baseURL: process.env.GITHUB_BASE_URL, // vem do .env
     trace: "on-first-retry",
   },
-
-  projects: [
-    {
-      name: "api-tests",
-      use: {
-        ...devices["Desktop Chrome"],
-      },
-    },
-  ],
 });
+
